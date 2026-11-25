@@ -1,0 +1,406 @@
+.generator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.form {
+  flex: 1 1 400px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.result {
+  flex: 1.25 1 520px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Form */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+}
+
+input.input {
+  height: 40px;
+  padding-block: 0;
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.input:disabled {
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Screenshots */
+
+.screenshots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  list-style: none;
+}
+
+.screenshot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.screenshot img {
+  width: 100%;
+  height: 78px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.addTile {
+  height: 78px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.addTile:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.addTile:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.addTileDisabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Buttons */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.primary,
+.secondary,
+.small {
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.primary {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.secondary {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.small {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 12px;
+}
+
+.primary:disabled,
+.secondary:disabled,
+.small:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Result */
+
+.resultHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.resultTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badgeNeutral {
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+.badgeInfo {
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
+
+.badgeSuccess {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.badgeDanger {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.resultBody {
+  min-height: 240px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.empty {
+  margin: auto;
+  max-width: 260px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+}
+
+.skeleton:nth-of-type(2) {
+  width: 92%;
+}
+
+.skeleton:nth-of-type(3) {
+  width: 78%;
+}
+
+.error,
+.warning {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid;
+  line-height: 1.5;
+}
+
+.error {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.warning {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+}
+
+/* Model answer */
+
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  line-height: 1.55;
+}
+
+.markdown h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 20px;
+}
+
+.markdown table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.markdown th,
+.markdown td {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown th {
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+
+.markdown code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.9em;
+}
+
+.markdown pre {
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--code-background);
+  color: var(--code-foreground);
+  overflow-x: auto;
+}
+
+.codeBlock {
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--code-background);
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #262a31;
+  color: #c9ced6;
+  font-size: 12px;
+}
+
+.frameworkBadge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1e3a2a;
+  color: #8be0b0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.fileName {
+  font-family: var(--font-mono), monospace;
+}
+
+.codeBlock pre {
+  border-radius: 0;
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 1.6;
+}
