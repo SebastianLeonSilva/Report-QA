@@ -78,3 +78,7 @@
     padding-right: 16px;
   }
 }
+
+.loading {
+  color: var(--muted);
+}

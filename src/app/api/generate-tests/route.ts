@@ -1,36 +1,13 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { buildUserContent, SYSTEM_PROMPT } from '@/lib/prompt';
-import {
-  encodeEvent,
-  validateGenerationRequest,
-  type GenerationErrorCode,
-  type GenerationEvent,
-} from '@/lib/testGeneration';
+import type { ProviderId } from '@/lib/providers';
+import { errorEvent, NOT_CONFIGURED_MESSAGE, type AiProvider } from '@/lib/server/aiProvider';
+import { anthropicProvider } from '@/lib/server/anthropicProvider';
+import { geminiProvider } from '@/lib/server/geminiProvider';
+import { hasProviderKey, PROVIDER_KEY_ENV } from '@/lib/server/providerKeys';
+import { encodeEvent, validateGenerationRequest, type GenerationEvent } from '@/lib/testGeneration';
 
-const client = new Anthropic();
-
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
-const MAX_TOKENS = 16_000;
-
-const errorEvent = (code: GenerationErrorCode, message: string): GenerationEvent => ({ type: 'error', code, message });
-
-const toErrorEvent = (error: unknown): GenerationEvent => {
-  if (error instanceof Anthropic.RateLimitError) {
-    return errorEvent('rate_limited', 'Too many requests right now. Wait a moment and try again.');
-  }
-  if (error instanceof Anthropic.AuthenticationError) {
-    return errorEvent('upstream_unavailable', 'The AI service is not configured on the server.');
-  }
-  if (error instanceof Anthropic.APIConnectionError) {
-    return errorEvent('network', 'Could not reach the AI service. Check the connection and try again.');
-  }
-  if (error instanceof Anthropic.APIError && (error.status ?? 0) >= 500) {
-    return errorEvent('upstream_unavailable', 'The AI service is having problems. Try again in a few minutes.');
-  }
-  if (error instanceof Anthropic.APIError) {
-    return errorEvent('unknown', 'The AI service rejected the request.');
-  }
-  return errorEvent('unknown', 'Something went wrong while generating the tests.');
+const PROVIDERS: Record<ProviderId, AiProvider> = {
+  anthropic: anthropicProvider,
+  gemini: geminiProvider,
 };
 
 export async function POST(request: Request) {
@@ -46,6 +23,14 @@ export async function POST(request: Request) {
     return Response.json(errorEvent(validation.code, validation.message), { status: 400 });
   }
 
+  const providerId = validation.request.provider ?? 'anthropic';
+  // Without a key the SDK would fail with a generic error, so the server says what is missing.
+  if (!hasProviderKey(providerId)) {
+    console.error(`[generate-tests] ${PROVIDER_KEY_ENV[providerId]} is not set`);
+    return Response.json(errorEvent('upstream_unavailable', NOT_CONFIGURED_MESSAGE), { status: 503 });
+  }
+  const provider = PROVIDERS[providerId];
+
   const encoder = new TextEncoder();
   // Set when the stream is closed by us or cancelled by the client, so nothing is written to a closed stream.
   let closed = false;
@@ -57,35 +42,22 @@ export async function POST(request: Request) {
       };
 
       try {
-        const claudeStream = client.beta.messages.stream(
-          {
-            model: MODEL,
-            max_tokens: MAX_TOKENS,
-            output_config: { effort: 'medium' },
-            // If a safety classifier declines, the API retries the same request on a fallback model.
-            betas: ['server-side-fallback-2026-07-01'],
-            fallbacks: 'default',
-            system: SYSTEM_PROMPT,
-            messages: [{ role: 'user', content: buildUserContent(validation.request) }],
-          },
-          // Cancelling in the browser aborts the request to the API too, so no tokens are wasted.
-          { signal: request.signal },
-        );
+        const result = await provider.stream({
+          request: validation.request,
+          signal: request.signal,
+          onText: (text) => send({ type: 'text', text }),
+        });
 
-        claudeStream.on('text', (text) => send({ type: 'text', text }));
-
-        const message = await claudeStream.finalMessage();
-
-        if (message.stop_reason === 'refusal') {
+        if (result.kind === 'refused') {
           send(errorEvent('refused', 'The AI declined to generate tests for this input.'));
         } else {
-          send({ type: 'done', truncated: message.stop_reason === 'max_tokens' });
+          send({ type: 'done', truncated: result.truncated });
         }
       } catch (error) {
         // A cancelled request is the user's choice, not a failure: there is nothing to report.
         if (request.signal.aborted) return;
         console.error('[generate-tests] generation failed:', error);
-        send(toErrorEvent(error));
+        send(provider.toErrorEvent(error));
       } finally {
         if (!closed) {
           closed = true;

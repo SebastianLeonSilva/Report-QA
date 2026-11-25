@@ -1,3 +1,5 @@
+import { DEFAULT_PROVIDER, isProviderId, type ProviderId } from './providers';
+
 // Contract shared by the API route and the browser.
 // The route answers with NDJSON: one GenerationEvent per line.
 
@@ -22,6 +24,8 @@ export type ImageInput = {
 };
 
 export type GenerationRequest = {
+  /** Which AI provider writes the tests. Defaults to Claude. */
+  provider?: ProviderId;
   feature: string;
   description: string;
   /** Where the tests should focus, in the tester's own words. */
@@ -70,6 +74,9 @@ const optionalText = (value: unknown): string | undefined | null => {
 export const validateGenerationRequest = (body: unknown): GenerationValidation => {
   if (typeof body !== 'object' || body === null) return fail('invalid_request', 'The request body must be an object.');
   const input = body as Record<string, unknown>;
+
+  const provider = input.provider ?? DEFAULT_PROVIDER;
+  if (!isProviderId(provider)) return fail('invalid_request', 'Choose one of the available AI providers.');
 
   const feature = typeof input.feature === 'string' ? input.feature.trim() : '';
   const description = typeof input.description === 'string' ? input.description.trim() : '';
@@ -124,7 +131,7 @@ export const validateGenerationRequest = (body: unknown): GenerationValidation =
     images.push({ mediaType: image.mediaType as ImageMediaType, data: image.data });
   }
 
-  return { ok: true, request: { feature, description, focus, acceptanceCriteria, images } };
+  return { ok: true, request: { provider, feature, description, focus, acceptanceCriteria, images } };
 };
 
 export const encodeEvent = (event: GenerationEvent): string => `${JSON.stringify(event)}\n`;

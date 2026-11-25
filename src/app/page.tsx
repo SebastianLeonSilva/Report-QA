@@ -1,5 +1,15 @@
+import { connection } from 'next/server';
+import { Suspense } from 'react';
 import TestGenerator from '@/components/TestGenerator';
+import { listProviders } from '@/lib/server/providerKeys';
 import styles from './page.module.css';
+
+// Read on each request, so a key added to the host's environment shows up without a rebuild.
+// Only whether each key is set reaches the browser, never the key itself.
+async function Generator() {
+  await connection();
+  return <TestGenerator providers={listProviders()} />;
+}
 
 export default function Home() {
   return (
@@ -31,7 +41,10 @@ export default function Home() {
             summary of what each test does.
           </p>
         </div>
-        <TestGenerator />
+        {/* The header and intro are prerendered; only the generator waits for the request. */}
+        <Suspense fallback={<p className={styles.loading}>Loading the generator…</p>}>
+          <Generator />
+        </Suspense>
       </main>
     </>
   );

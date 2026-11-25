@@ -5,6 +5,7 @@ import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm';
 import { generateTests, isGenerationError } from '@/lib/generateTests';
 import type { SelectedImage } from '@/lib/images';
+import { isProviderId, type ProviderId, type ProviderOption } from '@/lib/providers';
 import { extractSpec, specFileName } from '@/lib/specFile';
 import { LIMITS } from '@/lib/testGeneration';
 import ScreenshotPicker from './ScreenshotPicker';
@@ -46,7 +47,16 @@ const markdownComponents = (fileName: string): Components => ({
     ),
 });
 
-export default function TestGenerator() {
+type Props = {
+  /** The AI providers and whether the server has a key for each one. */
+  providers: ProviderOption[];
+};
+
+export default function TestGenerator({ providers }: Props) {
+  // Starts on the first provider the server can use; null when none has a key.
+  const [provider, setProvider] = useState<ProviderId | null>(
+    () => providers.find((option) => option.available)?.id ?? null,
+  );
   const [feature, setFeature] = useState('');
   const [description, setDescription] = useState('');
   const [focus, setFocus] = useState('');
@@ -62,12 +72,15 @@ export default function TestGenerator() {
   const toast = useToast();
 
   const isBusy = status === 'loading' || status === 'streaming';
-  const canGenerate = feature.trim().length > 0 && description.trim().length > 0;
+  const canGenerate = provider !== null && feature.trim().length > 0 && description.trim().length > 0;
   const spec = useMemo(() => (status === 'done' ? extractSpec(output) : null), [status, output]);
   const badge = STATUS_BADGE[status];
+  // Something to clear: a finished, failed or cancelled generation (never while it is running).
+  const hasResults = status === 'done' || status === 'error' || status === 'cancelled';
   const components = useMemo(() => markdownComponents(specFileName(feature)), [feature]);
 
   const generate = async () => {
+    if (!provider) return;
     controller.current = new AbortController();
     setOutput('');
     setError(null);
@@ -78,6 +91,7 @@ export default function TestGenerator() {
     try {
       const result = await generateTests(
         {
+          provider,
           feature,
           description,
           focus: focus || undefined,
@@ -120,6 +134,16 @@ export default function TestGenerator() {
       setError(message);
       toast.error(message);
     }
+  };
+
+  // Empties the result panel; the form keeps what was typed so the tester can tweak it and generate again.
+  const clearResults = () => {
+    setOutput('');
+    setError(null);
+    setTruncated(false);
+    setCopied(false);
+    setStatus('idle');
+    toast.info('Results cleared.');
   };
 
   const downloadSpec = () => {
@@ -212,8 +236,42 @@ export default function TestGenerator() {
           />
         </div>
 
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="provider">
+            AI provider
+          </label>
+          <select
+            id="provider"
+            className={styles.input}
+            value={provider ?? ''}
+            onChange={(event) => {
+              if (isProviderId(event.target.value)) setProvider(event.target.value);
+            }}
+            disabled={isBusy || provider === null}
+            aria-describedby="provider-hint"
+          >
+            {provider === null && <option value="">No provider available</option>}
+            {providers.map((option) => (
+              <option key={option.id} value={option.id} disabled={!option.available}>
+                {option.available ? option.label : `${option.label} (not available)`}
+              </option>
+            ))}
+          </select>
+          <span id="provider-hint" className={styles.fieldHint}>
+            A provider is available when the server has its API key.
+          </span>
+        </div>
+
+        {provider === null && (
+          <p role="alert" className={styles.warning}>
+            No AI provider is configured on the server. Add ANTHROPIC_API_KEY or GEMINI_API_KEY to its environment
+            variables and reload the page.
+          </p>
+        )}
+
         <p className={styles.notice}>
           Everything you add is sent to the AI service. Don&apos;t include real user data, passwords or secrets.
+          {provider === 'gemini' && " On Gemini's free tier, Google may use what you send to improve its products."}
         </p>
 
         <div className={styles.actions}>
@@ -249,6 +307,11 @@ export default function TestGenerator() {
                   Download {specFileName(feature)}
                 </button>
               </>
+            )}
+            {hasResults && (
+              <button type="button" className={styles.secondary} onClick={clearResults}>
+                Clear results
+              </button>
             )}
           </div>
         </div>

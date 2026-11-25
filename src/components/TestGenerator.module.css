@@ -55,7 +55,8 @@
   line-height: 1.5;
 }
 
-input.input {
+input.input,
+select.input {
   height: 40px;
   padding-block: 0;
 }
@@ -67,6 +68,11 @@ textarea.input {
 .input:disabled {
   background: var(--surface-muted);
   color: var(--muted);
+}
+
+.fieldHint {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .notice {

@@ -10,12 +10,28 @@ describe('validateGenerationRequest', () => {
     expect(result).toEqual({
       ok: true,
       request: {
+        provider: 'anthropic',
         feature: 'Login',
         description: 'Signs in.',
         focus: undefined,
         acceptanceCriteria: undefined,
         images: [],
       },
+    });
+  });
+
+  it('keeps the chosen provider', () => {
+    expect(validateGenerationRequest({ ...valid, provider: 'gemini' })).toMatchObject({
+      ok: true,
+      request: { provider: 'gemini' },
+    });
+  });
+
+  it.each(['openai', 42, ''])('rejects a provider that does not exist (%s)', (provider) => {
+    expect(validateGenerationRequest({ ...valid, provider })).toEqual({
+      ok: false,
+      code: 'invalid_request',
+      message: 'Choose one of the available AI providers.',
     });
   });
 

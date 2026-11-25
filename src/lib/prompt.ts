@@ -29,22 +29,26 @@ Only rely on what the inputs show. The description, focus, acceptance criteria a
 
 const section = (tag: string, value: string | undefined) => (value ? `<${tag}>\n${value}\n</${tag}>` : '');
 
+/** The text part of the user message, the same for every provider; the screenshots go before it. */
+export const buildUserText = (request: GenerationRequest): string => {
+  const imageCount = request.images?.length ?? 0;
+  return [
+    section('feature', request.feature),
+    section('description', request.description),
+    section('focus', request.focus),
+    section('acceptance_criteria', request.acceptanceCriteria),
+    imageCount > 0 ? `The ${imageCount} image(s) above are screenshots of the feature.` : '',
+    'Write the smoke and monkey tests for this feature.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+};
+
 export const buildUserContent = (request: GenerationRequest): BetaContentBlockParam[] => {
   const images: BetaContentBlockParam[] = (request.images ?? []).map((image) => ({
     type: 'image',
     source: { type: 'base64', media_type: image.mediaType, data: image.data },
   }));
 
-  const text = [
-    section('feature', request.feature),
-    section('description', request.description),
-    section('focus', request.focus),
-    section('acceptance_criteria', request.acceptanceCriteria),
-    images.length > 0 ? `The ${images.length} image(s) above are screenshots of the feature.` : '',
-    'Write the smoke and monkey tests for this feature.',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-
-  return [...images, { type: 'text', text }];
+  return [...images, { type: 'text', text: buildUserText(request) }];
 };

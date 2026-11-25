@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ProviderOption } from '@/lib/providers';
 import TestGenerator from './TestGenerator';
 import ToastProvider from './toast/ToastProvider';
 
@@ -16,7 +17,13 @@ const { generationError } = await import('@/lib/generateTests');
 const SPEC = "import { test } from '@playwright/test';\n\ntest('loads', async () => {});";
 const ANSWER = `## Summary\nCovers login.\n\n| Test | Type |\n|---|---|\n| loads | Smoke |\n\n## Test file\n\`\`\`ts\n${SPEC}\n\`\`\`\n`;
 
-const renderGenerator = () => render(<TestGenerator />, { wrapper: ToastProvider });
+const BOTH_AVAILABLE: ProviderOption[] = [
+  { id: 'anthropic', label: 'Claude (Anthropic)', available: true },
+  { id: 'gemini', label: 'Gemini (Google)', available: true },
+];
+
+const renderGenerator = (providers: ProviderOption[] = BOTH_AVAILABLE) =>
+  render(<TestGenerator providers={providers} />, { wrapper: ToastProvider });
 
 const result = () => screen.getByRole('region', { name: 'Generated tests' });
 const notifications = () => screen.getByRole('region', { name: 'Notifications' });
@@ -66,6 +73,7 @@ describe('TestGenerator', () => {
 
     expect(generateTestsMock).toHaveBeenCalledWith(
       {
+        provider: 'anthropic',
         feature: 'Login',
         description: 'Signs in with email and password.',
         focus: 'Wrong passwords',
@@ -74,6 +82,52 @@ describe('TestGenerator', () => {
       },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+  });
+
+  describe('AI provider', () => {
+    const provider = () => screen.getByRole('combobox', { name: 'AI provider' });
+
+    it('sends the provider chosen in the select and warns about the Gemini free tier', async () => {
+      const user = userEvent.setup();
+      generateTestsMock.mockResolvedValue({ truncated: false });
+      renderGenerator();
+
+      expect(provider()).toHaveValue('anthropic');
+      expect(screen.queryByText(/Gemini's free tier/)).not.toBeInTheDocument();
+
+      await user.selectOptions(provider(), 'gemini');
+      expect(screen.getByText(/On Gemini's free tier, Google may use what you send/)).toBeInTheDocument();
+
+      await fillRequired(user);
+      await user.click(screen.getByRole('button', { name: 'Generate tests' }));
+
+      expect(generateTestsMock).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: 'gemini' }),
+        expect.anything(),
+      );
+    });
+
+    it('shows a provider without a key as not available and starts on one that has it', () => {
+      renderGenerator([
+        { id: 'anthropic', label: 'Claude (Anthropic)', available: false },
+        { id: 'gemini', label: 'Gemini (Google)', available: true },
+      ]);
+
+      expect(provider()).toHaveValue('gemini');
+      expect(screen.getByRole('option', { name: 'Claude (Anthropic) (not available)' })).toBeDisabled();
+      expect(screen.getByRole('option', { name: 'Gemini (Google)' })).toBeEnabled();
+    });
+
+    it('explains that no provider is configured and keeps Generate disabled', async () => {
+      const user = userEvent.setup();
+      renderGenerator(BOTH_AVAILABLE.map((option) => ({ ...option, available: false })));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('No AI provider is configured on the server.');
+      expect(provider()).toBeDisabled();
+
+      await fillRequired(user);
+      expect(screen.getByRole('button', { name: 'Generate tests' })).toBeDisabled();
+    });
   });
 
   it('shows loading, then streams the answer, then offers the test file', async () => {
@@ -183,6 +237,47 @@ describe('TestGenerator', () => {
       expect(within(notifications()).getByRole('alert')).toHaveTextContent(
         'The file could not be downloaded. Copy it instead.',
       );
+    });
+  });
+
+  describe('Clear results', () => {
+    const clearButton = () => within(result()).queryByRole('button', { name: 'Clear results' });
+
+    it('empties the result panel, keeps the form and confirms it', async () => {
+      const user = userEvent.setup();
+      generateTestsMock.mockImplementation(async (_request, { onText }) => {
+        onText(ANSWER);
+        return { truncated: false };
+      });
+      renderGenerator();
+
+      expect(clearButton()).not.toBeInTheDocument();
+      await fillRequired(user);
+      await user.click(screen.getByRole('button', { name: 'Generate tests' }));
+      expect(within(result()).getByRole('button', { name: 'Copy test file' })).toBeInTheDocument();
+
+      await user.click(clearButton()!);
+
+      expect(screen.getByText('The summary and the test file will appear here.')).toBeInTheDocument();
+      expect(within(result()).queryByText('Covers login.')).not.toBeInTheDocument();
+      expect(within(result()).queryByRole('button', { name: 'Copy test file' })).not.toBeInTheDocument();
+      expect(clearButton()).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Feature')).toHaveValue('Login');
+      expect(within(notifications()).getByText('Results cleared.')).toBeInTheDocument();
+    });
+
+    it('also clears an error', async () => {
+      const user = userEvent.setup();
+      generateTestsMock.mockRejectedValue(generationError('rate_limited', 'Too many requests right now.'));
+      renderGenerator();
+
+      await fillRequired(user);
+      await user.click(screen.getByRole('button', { name: 'Generate tests' }));
+      expect(within(result()).getByRole('alert')).toHaveTextContent('Too many requests right now.');
+
+      await user.click(clearButton()!);
+
+      expect(within(result()).queryByRole('alert')).not.toBeInTheDocument();
     });
   });
 
